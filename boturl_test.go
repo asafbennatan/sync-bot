@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseBotURL(t *testing.T) {
 	tests := []struct {
@@ -58,5 +61,30 @@ func TestSoleNonDefaultBranch(t *testing.T) {
 	}
 	if name != "feature-a" {
 		t.Fatalf("got branch %q, want feature-a", name)
+	}
+}
+
+func TestSummarizeBranches(t *testing.T) {
+	branches := []string{"a", "b", "c", "d"}
+	if got := summarizeBranches(branches, 10); got != "a, b, c, d" {
+		t.Fatalf("got %q", got)
+	}
+	if got := summarizeBranches(branches, 2); got != "a, b, ... (+2 more)" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestSoleNonDefaultBranchFromListSummarizesManyBranches(t *testing.T) {
+	branches := []branchRef{{Name: "main"}}
+	for i := 0; i < 15; i++ {
+		branches = append(branches, branchRef{Name: "feature-" + string(rune('a'+i))})
+	}
+
+	_, err := soleNonDefaultBranchFromList(branches, "main")
+	if err == nil {
+		t.Fatal("expected an error for multiple feature branches")
+	}
+	if !strings.Contains(err.Error(), "(+5 more)") {
+		t.Fatalf("expected the branch list to be summarized, got: %v", err)
 	}
 }

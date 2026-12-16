@@ -31,6 +31,17 @@ Run from inside the target git repository. The tool discovers everything from th
 sync-bot https://github.com/redhat-chai-bot/<repo>/tree/<branch>
 ```
 
+A ticket reference also works, provided the bot remote is known (via `--bot-remote`
+or an existing `chai-bot-remote`):
+
+```bash
+sync-bot EDM-6590 --bot-remote https://github.com/redhat-chai-bot/<repo>.git
+sync-bot https://redhat.atlassian.net/browse/EDM-6590 -r https://github.com/redhat-chai-bot/<repo>.git
+```
+
+The branch is resolved by its ticket prefix. If several branches match, or none do,
+the available branches for that project are listed.
+
 ### What it does
 
 1. Reuses an existing git remote for the bot repo when one is already configured, otherwise adds `chai-bot-remote`
@@ -40,6 +51,22 @@ sync-bot https://github.com/redhat-chai-bot/<repo>/tree/<branch>
 5. Replays only the bot's commits onto that branch's current tip (using remote-tracking refs, never stale local branches)
 6. Rewrites commit authors to your local git identity
 7. Pushes to the parent repo's git remote (or the stack PR remote), unless `--target-remote` is set
+
+### Review without rewriting (`--fetch-only`)
+
+```bash
+sync-bot EDM-6590 --fetch-only --bot-remote https://github.com/redhat-chai-bot/<repo>.git
+```
+
+Fetches the bot branch and prints its commit list and diffstat relative to the parent
+repo's merge base. It does not check out, reset, rebase, or push anything, so it is
+safe to run while other work is in progress.
+
+Add `--worktree ../review-EDM-6590` to also create a detached worktree at the bot tip:
+
+```bash
+git -C ../review-EDM-6590 log -p -5
+```
 
 ### Stack vs single branch (auto-detected)
 
@@ -58,8 +85,11 @@ sync-bot https://github.com/redhat-chai-bot/<repo>/tree/<branch>
 | `--bot-remote` | `-r` | | Git SSH/HTTPS URL for the bot repository |
 | `--target-remote` | `-t` | auto | Remote to push to (defaults to parent repo remote) |
 | `--base` | `-a` | auto | Parent repo default branch for fork-point detection |
+| `--fetch-only` | | `false` | Fetch and print the bot branch; no checkout, rewrite, or push |
+| `--worktree` | | | With `--fetch-only`, create a detached worktree at the bot tip |
+| `--sign` | | `false` | GPG/SSH-sign rewritten commits (`git commit -S`) |
 
-Either provide a bot URL (positional or `--url`) or both `--bot-remote` and `--bot-branch`.
+Either provide a bot URL or ticket reference (positional or `--url`) or both `--bot-remote` and `--bot-branch`.
 
 ## Requirements
 
