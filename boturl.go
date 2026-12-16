@@ -131,8 +131,8 @@ func soleNonDefaultBranchFromList(branches []branchRef, defaultBranch string) (s
 		return featureBranches[0], nil
 	default:
 		return "", fmt.Errorf(
-			"multiple feature branches (%s); include /tree/<branch> in the URL",
-			strings.Join(featureBranches, ", "),
+			"multiple feature branches (%d): %s; include /tree/<branch> in the URL, pass --bot-branch, or pass a ticket such as EDM-1234",
+			len(featureBranches), summarizeBranches(featureBranches, 10),
 		)
 	}
 }
@@ -153,4 +153,31 @@ func soleNonDefaultBranch(owner, repo, defaultBranch string) (string, error) {
 		return "", fmt.Errorf("on %s/%s: %w", owner, repo, err)
 	}
 	return branch, nil
+}
+
+func listRemoteBranches(remoteURL string) ([]string, error) {
+	out, err := runCmd("git", "ls-remote", "--heads", remoteURL)
+	if err != nil {
+		return nil, err
+	}
+
+	var branches []string
+	for _, line := range strings.Split(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		name := strings.TrimPrefix(fields[1], "refs/heads/")
+		if name != "" && name != fields[1] {
+			branches = append(branches, name)
+		}
+	}
+	return branches, nil
+}
+
+func summarizeBranches(branches []string, limit int) string {
+	if len(branches) <= limit {
+		return strings.Join(branches, ", ")
+	}
+	return fmt.Sprintf("%s, ... (+%d more)", strings.Join(branches[:limit], ", "), len(branches)-limit)
 }

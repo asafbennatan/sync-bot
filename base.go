@@ -8,6 +8,8 @@ import (
 
 var branchTicketRE = regexp.MustCompile(`^([A-Z]+-\d+)`)
 var commitTicketRE = regexp.MustCompile(`^([A-Z]+-\d+):`)
+var ticketArgRE = regexp.MustCompile(`^([A-Z]+-\d+)$`)
+var jiraTicketRE = regexp.MustCompile(`/browse/([A-Z]+-\d+)`)
 
 func detectBotBase(baseRemote, defaultBranch, botRef string, stackView stackView) (string, string, error) {
 	botTipParent, err := runCmd("git", "rev-parse", botRef+"^")
@@ -160,4 +162,61 @@ func rebaseBotOntoBase(baseRemote, defaultBranch, botRef, rebaseExec string, sta
 	}
 
 	return baseBranch, forkPoint, nil
+}
+
+func ticketFromArg(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if match := ticketArgRE.FindStringSubmatch(raw); len(match) == 2 {
+		return match[1]
+	}
+	if match := jiraTicketRE.FindStringSubmatch(raw); len(match) == 2 {
+		return match[1]
+	}
+	return ""
+}
+
+func filterBranchesByTicket(branches []string, ticket string) []string {
+	var matches []string
+	for _, branch := range branches {
+		if ticketFromBranch(branch) == ticket {
+			matches = append(matches, branch)
+		}
+	}
+	return matches
+}
+
+func selectBranchByTicket(branches []string, ticket string) (string, error) {
+	matches := filterBranchesByTicket(branches, ticket)
+	switch len(matches) {
+	case 1:
+		return matches[0], nil
+	case 0:
+		if candidates := listTicketCandidates(branches, ticket, 10); len(candidates) > 0 {
+			return "", fmt.Errorf("no branch matches %s; existing %s branches: %s", ticket, ticketPrefix(ticket), strings.Join(candidates, ", "))
+		}
+		return "", fmt.Errorf("no branch matches %s; the bot has not published that branch yet", ticket)
+	default:
+		return "", fmt.Errorf("%s matches multiple branches: %s; pass --bot-branch to choose", ticket, strings.Join(matches, ", "))
+	}
+}
+
+func listTicketCandidates(branches []string, ticket string, limit int) []string {
+	prefix := ticketPrefix(ticket) + "-"
+	var candidates []string
+	for _, branch := range branches {
+		if strings.HasPrefix(branch, prefix) && ticketFromBranch(branch) != ticket {
+			candidates = append(candidates, branch)
+			if len(candidates) == limit {
+				break
+			}
+		}
+	}
+	return candidates
+}
+
+func ticketPrefix(ticket string) string {
+	if idx := strings.Index(ticket, "-"); idx > 0 {
+		return ticket[:idx]
+	}
+	return ticket
 }
